@@ -2,6 +2,7 @@ import Prism from 'prismjs';
 import 'prismjs/themes/prism-tomorrow.css';
 import 'prismjs/components/prism-python';
 import type { Exercise } from '../config';
+import { areSolutionsUnlocked, tryUnlockSolutions } from '../utils/auth';
 
 export class ExerciseCard extends HTMLElement {
   private _data!: Exercise;
@@ -64,7 +65,10 @@ export class ExerciseCard extends HTMLElement {
           </button>
           
           <div class="solution-container overflow-hidden transition-all duration-500 max-h-0 opacity-0 mt-4">
-            <div class="relative">
+            <div class="relative group/code">
+              <button class="copy-btn absolute top-3 right-3 opacity-0 group-hover/code:opacity-100 focus:opacity-100 bg-[var(--surface-dark)] hover:bg-[#2a2a2a] border border-[var(--border-dark)] text-[var(--text-secondary)] hover:text-white p-2 rounded transition-all duration-200 cursor-pointer" title="Copia codice">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+              </button>
               <pre class="!m-0 !rounded-lg !bg-[#0d0d0d] border border-[var(--border-dark)] text-sm"><code class="language-python">${highlightedCode}</code></pre>
             </div>
           </div>
@@ -76,20 +80,56 @@ export class ExerciseCard extends HTMLElement {
     const container = this.querySelector('.solution-container');
     const icon = btn?.querySelector('svg');
     const btnText = btn?.querySelector('span');
+    const copyBtn = this.querySelector('.copy-btn');
+
+    const openSolution = () => {
+      container?.classList.remove('max-h-0', 'opacity-0');
+      container?.classList.add('max-h-[2000px]', 'opacity-100');
+      if (icon) icon.style.transform = 'rotate(180deg)';
+      if (btnText) btnText.textContent = 'Nascondi Soluzione';
+    };
+
+    const closeSolution = () => {
+      container?.classList.add('max-h-0', 'opacity-0');
+      container?.classList.remove('max-h-[2000px]', 'opacity-100');
+      if (icon) icon.style.transform = 'rotate(0deg)';
+      if (btnText) btnText.textContent = 'Mostra Soluzione';
+    };
 
     btn?.addEventListener('click', () => {
+      if (!areSolutionsUnlocked()) {
+        const password = prompt("Inserisci la parola chiave per visualizzare le soluzioni:");
+        if (password !== null) {
+          if (tryUnlockSolutions(password)) {
+            alert("Soluzioni sbloccate correttamente!");
+            openSolution();
+          } else {
+            alert("Parola chiave errata!");
+          }
+        }
+        return;
+      }
+
       const isExpanded = !container?.classList.contains('max-h-0');
       if (!isExpanded) {
-        container?.classList.remove('max-h-0', 'opacity-0');
-        container?.classList.add('max-h-[2000px]', 'opacity-100');
-        if (icon) icon.style.transform = 'rotate(180deg)';
-        if (btnText) btnText.textContent = 'Nascondi Soluzione';
+        openSolution();
       } else {
-        container?.classList.add('max-h-0', 'opacity-0');
-        container?.classList.remove('max-h-[2000px]', 'opacity-100');
-        if (icon) icon.style.transform = 'rotate(0deg)';
-        if (btnText) btnText.textContent = 'Mostra Soluzione';
+        closeSolution();
       }
+    });
+
+    copyBtn?.addEventListener('click', () => {
+      navigator.clipboard.writeText(solution).then(() => {
+        const originalSVG = copyBtn.innerHTML;
+        copyBtn.innerHTML = `
+          <svg class="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+        `;
+        setTimeout(() => {
+          copyBtn.innerHTML = originalSVG;
+        }, 2000);
+      }).catch(err => {
+        console.error('Non è stato possibile copiare il codice:', err);
+      });
     });
   }
 }

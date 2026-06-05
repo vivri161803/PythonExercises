@@ -40,6 +40,10 @@ export class ThreeBackground {
     this.animate();
   }
 
+  public setHighlightColor(colorHex: string) {
+    this.highlightColor.set(colorHex);
+  }
+
   private createCharTexture(char: string): THREE.Texture {
     const canvas = document.createElement('canvas');
     canvas.width = 64;

@@ -1,7 +1,17 @@
 import { config } from '../config';
+import { areSolutionsUnlocked, tryUnlockSolutions, lockSolutions } from '../utils/auth';
 
 export class NavComponent extends HTMLElement {
   connectedCallback() {
+    this.render();
+    
+    // Sincronizza lo stato quando cambia da un altro componente
+    window.addEventListener('solutions-status-changed', () => {
+      this.updateAuthSection();
+    });
+  }
+
+  private render() {
     const topics = Array.from(new Set(config.exercises.map(ex => ex.topic)));
     
     let html = `
@@ -52,6 +62,10 @@ export class NavComponent extends HTMLElement {
     html += `
           </ul>
         </div>
+        
+        <!-- Auth Section Footer -->
+        <div class="p-6 border-t border-[var(--border-dark)] bg-black bg-opacity-20 flex flex-col gap-3" id="auth-container">
+        </div>
       </nav>
     `;
 
@@ -84,6 +98,48 @@ export class NavComponent extends HTMLElement {
     links.forEach(link => {
       link.addEventListener('click', closeDrawer);
     });
+
+    this.updateAuthSection();
+  }
+
+  private updateAuthSection() {
+    const container = this.querySelector('#auth-container');
+    if (!container) return;
+
+    if (areSolutionsUnlocked()) {
+      container.innerHTML = `
+        <span class="text-xs font-mono text-green-400 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span> Soluzioni Sbloccate
+        </span>
+        <button id="lock-btn" class="w-full px-4 py-2 rounded bg-red-900/30 hover:bg-red-900/50 text-red-300 border border-red-700/30 text-xs font-mono transition cursor-pointer">
+          Blocca Soluzioni
+        </button>
+      `;
+
+      container.querySelector('#lock-btn')?.addEventListener('click', () => {
+        lockSolutions();
+      });
+    } else {
+      container.innerHTML = `
+        <span class="text-xs font-mono text-[var(--text-secondary)] flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-red-500"></span> Soluzioni Bloccate
+        </span>
+        <button id="unlock-btn" class="w-full px-4 py-2 rounded bg-[#ff007f] hover:bg-[#ff007f]/80 text-white text-xs font-mono font-bold transition cursor-pointer">
+          Sblocca Soluzioni
+        </button>
+      `;
+
+      container.querySelector('#unlock-btn')?.addEventListener('click', () => {
+        const password = prompt("Inserisci la parola chiave per sbloccare le soluzioni:");
+        if (password !== null) {
+          if (tryUnlockSolutions(password)) {
+            alert("Soluzioni sbloccate correttamente!");
+          } else {
+            alert("Parola chiave errata!");
+          }
+        }
+      });
+    }
   }
 }
 
